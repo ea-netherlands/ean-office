@@ -6,7 +6,7 @@ import { ProfileFields } from "@/components/profile-form";
 import { DESCRIPTORS, FREQUENCIES, GENDER_SELF_DESCRIBE } from "@/lib/profile-options";
 import { list, str } from "@/lib/form-values";
 import { useFormDraft } from "@/components/form-draft";
-import { btnPrimary, inputCls, labelCls, Card, Icon } from "@/components/ui";
+import { btnPrimary, inputCls, labelCls, Card, Icon, Notice } from "@/components/ui";
 import { Away } from "@/lib/away";
 import { AwayNotice } from "@/components/away-notice";
 
@@ -17,6 +17,7 @@ export function JoinForm({
   firstDate,
   lastDate,
   coverageNames,
+  pauseNote,
 }: {
   away: Away | null;
   days: { date: string; label: string }[];
@@ -24,6 +25,8 @@ export function JoinForm({
   firstDate: string;
   lastDate: string;
   coverageNames: string;
+  /** Server-resolved, like `away`, so the browser's clock never decides it. */
+  pauseNote: string | null;
 }) {
   const [state, action, pending] = useActionState<JoinState, FormData>(
     submitJoinRequest,
@@ -233,6 +236,9 @@ export function JoinForm({
           First visits happen on days a host is around, arriving at{" "}
           {arrivals.join(" or ")}, so someone can welcome you properly.
         </p>
+        {pauseNote && (
+          <Notice live={false}>{pauseNote}</Notice>
+        )}
         <div className="grid grid-cols-3 gap-1.5">
           {days.map((d) => (
             <button

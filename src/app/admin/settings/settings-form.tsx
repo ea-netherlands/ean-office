@@ -122,6 +122,33 @@ export function SettingsForm({ cfg }: { cfg: Settings }) {
             back. Leave it empty while someone is around.
           </p>
         </div>
+        <div>
+          <span className={labelCls}>No first visits between</span>
+          <div className="grid grid-cols-2 gap-3">
+            <input
+              type="date"
+              name="first_visit_pause_from"
+              aria-label="No first visits from"
+              defaultValue={cfg.first_visit_pause_from}
+              className={inputCls}
+            />
+            <input
+              type="date"
+              name="first_visit_pause_to"
+              aria-label="No first visits until and including"
+              defaultValue={cfg.first_visit_pause_to}
+              className={inputCls}
+            />
+          </div>
+          <p className="text-xs text-slate-400 mt-1">
+            For when nobody will be in to welcome a newcomer. Both days count.
+            These days stop being offered on the first-visit form, and anyone
+            who picks one is asked for a day before or after. Requests already
+            in the queue are left alone, and members can still bring a guest.
+            It switches itself off after the last day. Leave both empty to
+            take first visits as normal.
+          </p>
+        </div>
       </Card>
 
       <Card className="space-y-3">

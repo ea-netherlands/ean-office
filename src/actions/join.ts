@@ -9,6 +9,7 @@ import { appUrl } from "@/lib/auth";
 import { addDays, formatDayLong, isWorkingDay, isoWeekday, todayAms } from "@/lib/dates";
 import { getSettings } from "@/lib/settings";
 import { adminsAway } from "@/lib/away";
+import { firstVisitPause, isPaused, pauseSentence } from "@/lib/first-visit-pause";
 import { coworkingDayOn } from "@/lib/booking";
 import { normaliseUrl } from "@/lib/url";
 import { resolveGender } from "@/lib/profile-options";
@@ -129,6 +130,10 @@ export async function submitJoinRequest(
       "First visits happen on days a host is around — pick one of the offered days.",
       "requestedDate"
     );
+  }
+  const pause = firstVisitPause(cfg.first_visit_pause_from, cfg.first_visit_pause_to, today);
+  if (pause && isPaused(pause, requestedDate)) {
+    return fail(pauseSentence(pause), "requestedDate");
   }
   if (!cfg.arrival_slots.includes(requestedArrival)) {
     return fail("Please pick one of the arrival times.", "requestedArrival");

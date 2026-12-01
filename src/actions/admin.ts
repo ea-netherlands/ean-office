@@ -431,6 +431,22 @@ export async function saveSettingsAction(
   }
   await setSetting("admin_back_on", backOn);
 
+  // First-visit pause: both dates or neither, and in the right order, or the
+  // pause would silently never apply.
+  const pauseFrom = String(formData.get("first_visit_pause_from") || "").trim();
+  const pauseTo = String(formData.get("first_visit_pause_to") || "").trim();
+  const isDate = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d);
+  if (pauseFrom || pauseTo) {
+    if (!isDate(pauseFrom) || !isDate(pauseTo)) {
+      return { error: "Give both dates for the first-visit pause, or leave both empty." };
+    }
+    if (pauseFrom > pauseTo) {
+      return { error: "The first-visit pause ends before it starts — swap the dates." };
+    }
+  }
+  await setSetting("first_visit_pause_from", pauseFrom);
+  await setSetting("first_visit_pause_to", pauseTo);
+
   revalidatePath("/admin/settings");
   return { ok: true };
 }
