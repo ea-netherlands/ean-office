@@ -11,6 +11,7 @@ import {
   WEEKDAY_NAMES,
 } from "@/lib/dates";
 import { adminsAway } from "@/lib/away";
+import { firstVisitPause, isPaused, pauseSentence } from "@/lib/first-visit-pause";
 import { AwayNotice } from "@/components/away-notice";
 import { JoinForm } from "./join-form";
 
@@ -26,6 +27,7 @@ export default async function JoinPage() {
   // cover the next few weeks; anything further out goes through the date
   // field, which the same rules validate on submit.
   const today = todayAms();
+  const pause = firstVisitPause(cfg.first_visit_pause_from, cfg.first_visit_pause_to, today);
   const horizon = addDays(today, cfg.join_horizon_days);
   const slots: { date: string; label: string }[] = [];
   for (
@@ -35,6 +37,7 @@ export default async function JoinPage() {
   ) {
     if (!isWorkingDay(d)) continue;
     if (!cfg.host_coverage_days.includes(isoWeekday(d))) continue;
+    if (isPaused(pause, d)) continue;
     slots.push({ date: d, label: formatDay(d) });
   }
   const coverageNames = cfg.host_coverage_days
@@ -113,6 +116,7 @@ export default async function JoinPage() {
           lastDate={horizon}
           firstDate={addDays(today, 1)}
           coverageNames={coverageNames}
+          pauseNote={pause ? pauseSentence(pause) : null}
         />
         <p className="text-xs text-slate-400 mt-6 max-w-prose">
           Privacy: we store only what you enter here, use it to run the office

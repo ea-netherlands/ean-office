@@ -32,6 +32,10 @@ export type Settings = {
   // again, or "" when someone is around. Surfaced wherever a submission has
   // to wait on a human; see src/lib/away.ts.
   admin_back_on: string;
+  // No first visits on these days, both inclusive ("" = none): nobody is in
+  // to welcome a newcomer. See src/lib/first-visit-pause.ts.
+  first_visit_pause_from: string;
+  first_visit_pause_to: string;
   profile_skip_limit: number; // skips allowed before M&E profile is required
   checkin_retention_months: number; // GDPR purge horizon
   office_address: string;
@@ -65,6 +69,8 @@ export const DEFAULT_SETTINGS: Settings = {
   checkin_rate_target: 0.8,
   request_expiry_days: 14,
   admin_back_on: "",
+  first_visit_pause_from: "",
+  first_visit_pause_to: "",
   profile_skip_limit: 2,
   checkin_retention_months: 24,
   office_address:
