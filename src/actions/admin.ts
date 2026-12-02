@@ -32,6 +32,8 @@ import {
 } from "@/lib/coworking-guests";
 import { DeclineEmailTemplate } from "@/lib/profile-options";
 import { cleanLine } from "@/lib/text";
+import { findUserByEmail } from "@/lib/users";
+import { sendMemberInvite } from "@/lib/member-invite";
 
 async function requireAdmin() {
   const user = await getCurrentUser();
@@ -341,10 +343,14 @@ export async function addMemberAction(
   _prev: AdminActionState,
   formData: FormData
 ): Promise<AdminActionState> {
-  await requireAdmin();
+  const admin = await requireAdmin();
   const name = cleanLine(formData.get("name"));
   const email = String(formData.get("email") || "").toLowerCase().trim();
   if (!name || !email.includes("@")) return { error: "Name and a valid email are required." };
+  const existing = await findUserByEmail(email);
+  if (existing) {
+    return { error: `${email} already belongs to ${existing.name}. Find them in the list below.` };
+  }
   await db.insert(users).values({
     id: newId("usr"),
     name,
@@ -353,9 +359,27 @@ export async function addMemberAction(
     status: "active",
     source: "admin",
     approvedAt: new Date(),
+    approvedBy: admin.id,
   });
+  // The tick box is on by default. Unticking it is for loading an old roster
+  // you'll announce some other way.
+  const invite = formData.get("sendInvite") === "on";
+  if (invite) await sendMemberInvite({ name, email }, admin);
   revalidatePath("/admin/members");
-  return { ok: true };
+  return { ok: true, note: invite ? `Added ${name} and emailed them an invite.` : `Added ${name}. No email sent.` };
+}
+
+/** Send (or resend) the "you're invited" email to someone already on the list. */
+export async function sendMemberInviteAction(userId: string): Promise<AdminActionState> {
+  const admin = await requireAdmin();
+  const [member] = await db.select().from(users).where(eq(users.id, userId));
+  if (!member) return { error: "User not found." };
+  if (member.status !== "active") {
+    return { error: `${member.name} isn't an active member, so an invite to book would be wrong. Mark them active first.` };
+  }
+  await sendMemberInvite(member, admin);
+  revalidatePath("/admin/members");
+  return { ok: true, note: `Invite emailed to ${member.email}.` };
 }
 
 /** GDPR delete — actually deletes. Cascades wipe bookings, check-ins, sessions. */

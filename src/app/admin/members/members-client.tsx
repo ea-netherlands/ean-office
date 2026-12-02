@@ -9,6 +9,7 @@ import {
   clearNoShowsAction,
   deleteUserAction,
   addMemberAction,
+  sendMemberInviteAction,
   AdminActionState,
 } from "@/actions/admin";
 import {
@@ -63,6 +64,7 @@ export function MembersClient({
   const [pending, startTransition] = useTransition();
   const [expanded, setExpanded] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [showAdd, setShowAdd] = useState(false);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
@@ -89,9 +91,11 @@ export function MembersClient({
 
   function run(action: () => Promise<AdminActionState>) {
     setError(null);
+    setNotice(null);
     startTransition(async () => {
       const res = await action();
       if (res.error) setError(res.error);
+      if (res.note) setNotice(res.note);
       router.refresh();
     });
   }
@@ -212,6 +216,7 @@ export function MembersClient({
       )}
 
       {mergeNote && <Notice>{mergeNote}</Notice>}
+      {notice && <Notice>{notice}</Notice>}
 
       {merging && (
         <MergePanel
@@ -266,8 +271,9 @@ export function MembersClient({
       {showAdd && (
         <Card>
           <p className="text-sm text-slate-500 mb-3">
-            For seeding the roster (e.g. from the old Airtable). They can log
-            in immediately with a magic link.
+            They become a member straight away and can book from today. The
+            invite email explains how logging in, booking, cancelling and
+            checking in work.
           </p>
           <form action={addAction} className="flex gap-2 flex-wrap">
             <input name="name" placeholder="Name" required className={`${inputCls} flex-1 min-w-40`} />
@@ -275,9 +281,15 @@ export function MembersClient({
             <button type="submit" className={btnPrimary}>
               Add
             </button>
+            <label className="w-full flex items-center gap-2 text-sm text-slate-700">
+              <input type="checkbox" name="sendInvite" defaultChecked className="accent-teal-700" />
+              Email them an invite
+            </label>
           </form>
           {addState.error && <p className="text-sm text-red-700 mt-2">{addState.error}</p>}
-          {addState.ok && <p className="text-sm text-teal-700 mt-2">Added.</p>}
+          {addState.ok && (
+            <p className="text-sm text-teal-700 mt-2">{addState.note ?? "Added."}</p>
+          )}
         </Card>
       )}
 
@@ -344,6 +356,16 @@ export function MembersClient({
                   {r.status !== "active" && (
                     <SmallBtn onClick={() => run(() => setMemberStatusAction(r.id, "active"))}>
                       Mark active
+                    </SmallBtn>
+                  )}
+                  {r.status === "active" && (
+                    <SmallBtn
+                      onClick={() => {
+                        if (confirm(`Email ${r.name} an invite to the office at ${r.email}?`))
+                          run(() => sendMemberInviteAction(r.id));
+                      }}
+                    >
+                      Email invite
                     </SmallBtn>
                   )}
                   {r.status !== "inactive" && (
