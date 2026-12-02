@@ -32,6 +32,12 @@ export function memberInviteHtml(
 <p>${inviter} has added you as a member of the EA Netherlands office: a free co-working space in Amsterdam for people working on doing good effectively. You can book a desk from today.</p>
 <p>${btn(`${baseUrl}/login?next=/book`, "Book your first day")}</p>
 
+<div style="margin:24px 0;padding:16px 18px;background:#f5f5f4;border-left:4px solid #16879c;border-radius:8px;">
+<p style="margin:0 0 6px;font-weight:600;color:#1a1a1a;">Then tell people who you are</p>
+<p style="margin:0 0 12px;">Add a short profile: what you're working on, and what people can ask you about. It shows next to your name on the days you're booked in, so the others in the office know who you are before you sit down, and it's much easier to start a conversation over lunch. Most of the value of the office is the people in it, and this is how you find each other. It takes a minute, and nobody sees it until you choose to share it.</p>
+<p style="margin:0;">${link(`${baseUrl}/login?next=/me`, "<strong>Add your profile</strong>")}</p>
+</div>
+
 ${h("Logging in")}
 <p style="margin-top:0;">There's no password. Enter <strong>${email}</strong> on the ${link(`${baseUrl}/login`, "login page")} and we'll email you a link that logs you in.</p>
 
@@ -44,8 +50,8 @@ ${h("Cancelling")}
 ${h("Checking in")}
 <p style="margin-top:0;">When you arrive, scan the QR code by the door or press <strong>Check in</strong> on the app's Today page. It tells funders the office is being used, which is what keeps it free. Nobody is ever turned away for forgetting.</p>
 
-${h("Events and your profile")}
-<p style="margin-top:0;">The office also hosts talks and themed co-working days, and you can propose your own from the booking page. If you like, add a short profile on your ${link(`${baseUrl}/me`, "Me page")} so people can see what you're working on. It's off until you turn it on.</p>
+${h("Events")}
+<p style="margin-top:0;">The office also hosts talks and themed co-working days, and you can propose your own from the booking page.</p>
 
 ${h("Getting there")}
 <p style="margin-top:0;">The address, how to get in, lunch and the rest of the practical details are on the ${link(`${baseUrl}/info`, "office info page")}.</p>
