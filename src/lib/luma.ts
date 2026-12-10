@@ -1,4 +1,7 @@
-import { db, events } from "@/db";
+import { db, events, users } from "@/db";
+import { appUrl } from "@/lib/auth";
+import { sendEmail, link } from "@/lib/email";
+import { formatDayLong } from "./dates";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { newId } from "./ids";
 import { getSettings } from "./settings";
@@ -13,6 +16,8 @@ import {
   amsTimeFmt,
 } from "./luma-feed";
 import { absorbExistingBookings } from "./coworking-guests";
+import { eventsClash, clashLabel } from "./event-clash";
+import { calendarFieldsChanged, sendOfficeCalendar } from "./office-calendar";
 
 // Sync events from the public Luma calendar ICS feed. Luma stays the events
 // platform (promotion, RSVPs); the app only mirrors title/date/time so
@@ -31,7 +36,8 @@ export type LumaSyncResult = {
   updated: number;
   /** Feed entries at a real address that isn't ours, by location. */
   skipped: { location: string; count: number }[];
-  /** New entries whose location settles nothing, waiting on an admin. */
+  /** New entries waiting on an admin: the location settles nothing, or the
+   *  room is already booked then. */
   queued: number;
   /** Events we already hold that the feed now places at another address. */
   movedAway: { id: string; title: string; date: string; location: string }[];
@@ -163,6 +169,11 @@ export async function syncLuma(): Promise<LumaSyncResult> {
           .set({ title: ev.title, date, startsAt, endsAt, url, location: ev.location })
           .where(eq(events.id, existing.id));
         updated++;
+        // Moved or renamed on Luma: admins' calendar entries follow.
+        const now = { ...existing, title: ev.title, date, startsAt, endsAt, url };
+        if (existing.status === "confirmed" && calendarFieldsChanged(existing, now)) {
+          await sendOfficeCalendar(now, "update");
+        }
       }
     } else {
       const type = guessType(ev.title);
@@ -171,7 +182,29 @@ export async function syncLuma(): Promise<LumaSyncResult> {
       // it, an admin decides" everywhere in the app, so this needs no new
       // filtering — and forgetting one such filter is exactly how events that
       // weren't in the room got counted as if they were.
-      const status = verdict === "office" ? "confirmed" : "proposed";
+      //
+      // An event at the office that overlaps one already confirmed is held
+      // back the same way. Luma dates get picked on Luma, where nobody can see
+      // what's booked into the room — on 10 Dec 2026 a talk arrived on top of
+      // a private workshop confirmed ten days earlier, and two groups had the
+      // room that night. Holding it puts the clash in front of an admin
+      // instead of on the calendar.
+      let clashNote: string | null = null;
+      if (verdict === "office") {
+        const sameDay = await db
+          .select()
+          .from(events)
+          .where(and(eq(events.date, date), eq(events.status, "confirmed")));
+        const clashes = sameDay.filter((other) =>
+          eventsClash({ date, startsAt, endsAt }, other)
+        );
+        if (clashes.length > 0) {
+          clashNote = `Held back by the Luma sync: the room is already booked then (${clashes
+            .map(clashLabel)
+            .join("; ")}). Confirm if both really fit; otherwise decline and move one of them.`;
+        }
+      }
+      const status = verdict === "office" && !clashNote ? "confirmed" : "proposed";
       const [inserted] = await db
         .insert(events)
         .values({
@@ -187,10 +220,32 @@ export async function syncLuma(): Promise<LumaSyncResult> {
           url: ev.url,
           location: ev.location,
           status,
+          proposalNote: clashNote,
         })
         .returning();
       if (status === "proposed") queued++;
-      else created++;
+      else {
+        created++;
+        await sendOfficeCalendar(inserted, "new");
+      }
+      // A held clash is news: the daily sync runs with nobody watching, and
+      // a Luma page is already promoting the date. Tell the admins the way a
+      // member's proposal does.
+      if (clashNote) {
+        const admins = await db.select().from(users).where(eq(users.role, "admin"));
+        for (const admin of admins) {
+          await sendEmail({
+            to: admin.email,
+            subject: `Clash at the office: ${ev.title}`,
+            kind: "luma_clash",
+            html: `<p>A new Luma event is at the office when the room is already booked, so it hasn't gone on the calendar.</p>
+<p><strong>${ev.title}</strong><br>
+${formatDayLong(date)}${startsAt ? ` · ${startsAt}${endsAt ? `–${endsAt}` : ""}` : ""}${ev.url ? `<br>${link(ev.url, "Luma page")}` : ""}</p>
+<p>${clashNote.replace(/</g, "&lt;")}</p>
+<p>${link(`${appUrl()}/admin/events`, "Confirm or decline it")}</p>`,
+          });
+        }
+      }
       // A synced co-working day closes its day to booking the moment it
       // lands, so it owes the same courtesy as one an admin confirms: the
       // people already booked keep their desks and hear about it. A proposed

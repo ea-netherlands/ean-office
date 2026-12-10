@@ -8,6 +8,7 @@ import { sendEmail, link } from "@/lib/email";
 import { formatDayLong, todayAms } from "@/lib/dates";
 import { isCoworkingDay } from "@/lib/coworking";
 import { guestSeatBooking } from "@/lib/coworking-guests";
+import { sendOfficeCalendar } from "@/lib/office-calendar";
 import { cancelBooking } from "@/lib/booking";
 
 export type CancelEventState = { ok?: boolean; error?: string; note?: string };
@@ -53,6 +54,7 @@ export async function cancelEventAction(
       cancelReason: why || null,
     })
     .where(eq(events.id, eventId));
+  await sendOfficeCalendar(event, "cancel");
 
   const because = why ? `<p>${why.replace(/</g, "&lt;")}</p>` : "";
   const when = formatDayLong(event.date);

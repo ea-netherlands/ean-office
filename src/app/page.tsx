@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { getCurrentUser, isActiveMember } from "@/lib/auth";
+import { getCurrentUser, isActiveMember, isAdmin } from "@/lib/auth";
 import { Nav } from "@/components/nav";
 import { Page, H1, Sub, Card, Badge, Icon, btnPrimary, btnSecondary } from "@/components/ui";
 import { PeopleList } from "@/components/people";
@@ -100,8 +100,13 @@ export default async function HomePage() {
     (e) => e.date === today && isCoworkingDay(e.type)
   );
   // A private day still closes the office, so it leads today's card — but it
-  // isn't something anyone else could come to, so it stays off What's on.
-  const listedEvents = upcomingEvents.filter((e) => !e.isPrivate);
+  // isn't something anyone else could come to, so it stays off members' What's
+  // on. Admins see it all the same: they're the ones picking dates for the
+  // next event, and a private evening that vanished from every list once it
+  // was confirmed is how two groups got the room on the same night
+  // (10 Dec 2026).
+  const admin = isAdmin(user);
+  const listedEvents = upcomingEvents.filter((e) => admin || !e.isPrivate);
   // The meet-people nudges are for whoever's actually in the room today:
   // booked or checked in. Most members check in with the button on this
   // page rather than the door QR code, so they have to live here too.
@@ -248,6 +253,7 @@ export default async function HomePage() {
                   <div>
                     <p className="font-medium text-sm">
                       {e.title}{" "}
+                      {e.isPrivate && <Badge>private</Badge>}{" "}
                       {/* Most of these are called "<something> co-working
                           day" already — don't say it twice. */}
                       {isCoworkingDay(e.type) &&
@@ -264,7 +270,13 @@ export default async function HomePage() {
                   {/* One link for everything now: a co-working day asks the
                       organiser, an evening event signs you up, and either
                       goes to Luma when that's where the list lives. */}
-                  <EventLink event={e} status={myGuestStatus.get(e.id)} />
+                  {e.isPrivate ? (
+                    <Link href="/admin/events" className="text-sm text-teal-700 underline shrink-0">
+                      Manage
+                    </Link>
+                  ) : (
+                    <EventLink event={e} status={myGuestStatus.get(e.id)} />
+                  )}
                 </li>
               ))}
             </ul>

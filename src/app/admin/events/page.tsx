@@ -5,6 +5,7 @@ import { EventsClient, EventRow } from "./events-client";
 import { todayAms, amsDate } from "@/lib/dates";
 import { isCoworkingDay } from "@/lib/coworking";
 import { requireAdminPage } from "@/lib/auth";
+import { eventsClash, clashLabel } from "@/lib/event-clash";
 
 export const dynamic = "force-dynamic";
 
@@ -58,6 +59,14 @@ export default async function EventsPage() {
     ).map((u) => [u.id, { name: u.name, email: u.email }])
   );
 
+  // What each proposal would share the room with. Admins see real titles,
+  // private ones included — this is the one place a clash gets decided.
+  const confirmedEvents = all.filter((e) => e.status === "confirmed");
+  const clashesFor = (e: (typeof all)[number]) =>
+    e.status === "proposed"
+      ? confirmedEvents.filter((o) => o.id !== e.id && eventsClash(e, o)).map(clashLabel)
+      : [];
+
   const rows: EventRow[] = all.map((e) => {
     const forEvent = attendance.filter((a) => a.eventId === e.id);
     return {
@@ -95,6 +104,7 @@ export default async function EventsPage() {
         : 0,
       guestsPending: guestCounts.get(e.id)?.pending ?? 0,
       guestsApproved: guestCounts.get(e.id)?.approved ?? 0,
+      clashesWith: clashesFor(e),
     };
   });
 

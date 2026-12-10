@@ -93,6 +93,23 @@ export default async function BookPage({
       })
   );
 
+  // Everything else booked into the room that month — evening events, mostly.
+  // Shown on the day so someone picking a date for their own event can see
+  // the room is taken. A private one says only that it's private.
+  const eveningsByDate = new Map<string, DayInfo["evenings"]>();
+  for (const e of monthEvents) {
+    if (isCoworkingDay(e.type)) continue;
+    eveningsByDate.set(e.date, [
+      ...(eveningsByDate.get(e.date) ?? []),
+      {
+        id: e.id,
+        title: e.isPrivate ? "Private event" : e.title,
+        startsAt: e.startsAt,
+        endsAt: e.endsAt,
+      },
+    ]);
+  }
+
   const blockCap = Math.floor(cfg.desk_count * cfg.block_max_share);
   const days: DayInfo[] = [];
   for (let d = first; d <= last; d = addDays(d, 1)) {
@@ -136,6 +153,9 @@ export default async function BookPage({
       })),
       blockCapReached: cap.am.blockDesks >= blockCap && cap.pm.blockDesks >= blockCap,
       themedEvent: themed,
+      evenings: (eveningsByDate.get(d) ?? []).sort((a, b) =>
+        (a.startsAt ?? "").localeCompare(b.startsAt ?? "")
+      ),
     });
   }
 

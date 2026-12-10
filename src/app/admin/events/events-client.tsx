@@ -12,11 +12,13 @@ import {
   decideEventAction,
   askEventQuestionAction,
   syncLumaAction,
+  sendMeUpcomingEventsAction,
   AdminActionState,
 } from "@/actions/admin";
 import { CAUSE_AREAS } from "@/lib/profile-options";
 import {
   Badge,
+  Icon,
   Card,
   btnPrimary,
   btnSecondary,
@@ -48,6 +50,8 @@ export type EventRow = {
   past: boolean;
   status: string;
   proposalNote: string | null;
+  /** Confirmed events this proposal overlaps, as "Title · 17:30–19:00". */
+  clashesWith: string[];
   proposedBy: string | null;
   proposedByEmail: string | null;
   questionAskedAt: string | null;
@@ -100,8 +104,13 @@ export function EventsClient({ rows }: { rows: EventRow[] }) {
   // never said where it is asks only "was this here?". Same gate, different
   // card, because answering them takes different information.
   const allProposed = rows.filter((r) => r.status === "proposed");
-  const proposals = allProposed.filter((r) => r.source !== "luma");
-  const unplaced = allProposed.filter((r) => r.source === "luma");
+  // A synced event held back because the room was already booked is the
+  // first kind of question, not the second: Luma placed it here fine. The
+  // sync leaves a note on exactly those (and only those) — keyed on the note,
+  // not on today's clashes, so it stays put if the other event is cancelled.
+  const heldClash = (r: EventRow) => r.source === "luma" && !!r.proposalNote;
+  const proposals = allProposed.filter((r) => r.source !== "luma" || heldClash(r));
+  const unplaced = allProposed.filter((r) => r.source === "luma" && !heldClash(r));
   const confirmed = rows.filter((r) => r.status !== "proposed");
 
   return (
@@ -111,6 +120,7 @@ export function EventsClient({ rows }: { rows: EventRow[] }) {
         <button className={btnSecondary} onClick={() => setShowForm((v) => !v)}>
           {showForm ? "Close" : "+ Add event manually"}
         </button>
+        <CalendarCatchUpButton onNotice={setNotice} />
         {notice && <span className="text-sm text-slate-600">{notice}</span>}
       </div>
 
@@ -245,7 +255,7 @@ export function EventsClient({ rows }: { rows: EventRow[] }) {
 
       {proposals.length > 0 && (
         <Card className="border-teal-300 bg-teal-50/50">
-          <h2 className="mb-1">Member proposals</h2>
+          <h2 className="mb-1">Waiting on you</h2>
           <p className="text-sm text-slate-600 mb-3">
             Not visible to anyone else and not counted in reports until you
             confirm them.
@@ -454,7 +464,14 @@ function ProposalItem({
         {e.title}{" "}
         <Badge tone="teal">{coworking ? "co-working day proposed" : "proposed"}</Badge>
         {e.questionAskedAt && <Badge>waiting on them</Badge>}
+        {e.source === "luma" && <Badge tone="teal">luma</Badge>}
       </p>
+      {e.clashesWith.length > 0 && (
+        <p className="text-xs text-red-700 mt-1 bg-red-50 border border-red-200 rounded-lg px-2 py-1.5">
+          <Icon name="alert-triangle" className="mr-1" />
+          The room is already booked then: {e.clashesWith.join("; ")}.
+        </p>
+      )}
       {coworking && (
         <p className="text-xs text-slate-600 mt-1 bg-white border border-slate-200 rounded-lg px-2 py-1.5">
           Confirming closes {formatDay(e.date)} to general desk booking.{" "}
@@ -496,9 +513,11 @@ function ProposalItem({
         />
         <span>
           Private{" "}
-          <span className="text-slate-400">
-            ({e.isPrivate ? "they asked for private" : "they asked for public"})
-          </span>
+          {e.proposedBy && (
+            <span className="text-slate-400">
+              ({e.isPrivate ? "they asked for private" : "they asked for public"})
+            </span>
+          )}
           {" — "}
           {coworking
             ? "members see the office closed for a private event, with no title"
@@ -566,9 +585,11 @@ function ProposalItem({
               Confirm and clear the day
             </button>
           )}
-          <button className={btnSecondary} onClick={() => setAsking(true)}>
-            Ask a question
-          </button>
+          {e.proposedBy && (
+            <button className={btnSecondary} onClick={() => setAsking(true)}>
+              Ask a question
+            </button>
+          )}
           <button className={btnSecondary} disabled={pending} onClick={() => decide("declined")}>
             Decline
           </button>
@@ -822,6 +843,29 @@ function PrivacyToggle({
       }
     >
       {e.isPrivate ? "Make it public" : "Make it private"}
+    </button>
+  );
+}
+
+/**
+ * New events reach every admin's calendar by email as they're confirmed.
+ * This sends the ones already booked, to whoever presses it.
+ */
+function CalendarCatchUpButton({ onNotice }: { onNotice: (note: string | null) => void }) {
+  const [pending, startTransition] = useTransition();
+  return (
+    <button
+      className={btnSecondary}
+      disabled={pending}
+      onClick={() =>
+        startTransition(async () => {
+          const res = await sendMeUpcomingEventsAction();
+          onNotice(res.note ?? res.error ?? null);
+        })
+      }
+    >
+      <Icon name="calendar-plus" />
+      {pending ? "Sending\u2026" : "Email me invites for what's booked"}
     </button>
   );
 }
