@@ -34,6 +34,7 @@ import { DeclineEmailTemplate } from "@/lib/profile-options";
 import { cleanLine } from "@/lib/text";
 import { findUserByEmail } from "@/lib/users";
 import { sendMemberInvite } from "@/lib/member-invite";
+import { sendOfficeCalendar, sendUpcomingTo } from "@/lib/office-calendar";
 
 async function requireAdmin() {
   const user = await getCurrentUser();
@@ -513,6 +514,8 @@ export async function createEventAction(
     })
     .returning();
 
+  await sendOfficeCalendar(event, "new");
+
   // Created confirmed, so it closes the day right away — same choice about
   // people already booked as when confirming a member's proposal.
   let absorbed = 0;
@@ -553,7 +556,8 @@ export async function setHeadcountAction(
 
 export async function deleteEventAction(eventId: string): Promise<AdminActionState> {
   await requireAdmin();
-  await db.delete(events).where(eq(events.id, eventId));
+  const [gone] = await db.delete(events).where(eq(events.id, eventId)).returning();
+  if (gone?.status === "confirmed") await sendOfficeCalendar(gone, "cancel");
   revalidatePath("/admin/events");
   return { ok: true };
 }
@@ -601,6 +605,8 @@ export async function decideEventAction(
       error: `This one was already ${current.status}${by ? ` by ${by}` : ""}, so nothing was changed and nobody was emailed.`,
     };
   }
+
+  if (decision === "confirmed") await sendOfficeCalendar(event, "new");
 
   const coworking = isCoworkingDay(event.type);
   let absorbed = 0;
@@ -781,7 +787,13 @@ export async function setEventPrivateAction(
   await requireAdmin();
   const [event] = await db.select().from(events).where(eq(events.id, eventId));
   if (!event) return { error: "Event not found." };
-  await db.update(events).set({ isPrivate }).where(eq(events.id, eventId));
+  const [after] = await db
+    .update(events)
+    .set({ isPrivate })
+    .where(eq(events.id, eventId))
+    .returning();
+  // The calendar title carries "[Private]", so admins' entries follow.
+  if (after && event.isPrivate !== isPrivate) await sendOfficeCalendar(after, "update");
   revalidatePath("/admin/events");
   revalidatePath("/book");
   revalidatePath("/");
@@ -836,5 +848,22 @@ export async function syncLumaAction(): Promise<
     skipped: res.skipped,
     total: res.total,
     movedAway: res.movedAway,
+  };
+}
+
+/**
+ * Invites for everything already booked, to the admin who asks. New events
+ * reach every admin's calendar by themselves; this catches up on the ones
+ * confirmed before that started, or before someone became an admin.
+ */
+export async function sendMeUpcomingEventsAction(): Promise<AdminActionState> {
+  const admin = await requireAdmin();
+  const count = await sendUpcomingTo(admin);
+  return {
+    ok: true,
+    note:
+      count === 0
+        ? "Nothing is booked from today on."
+        : `Sent you ${count} ${count === 1 ? "invite" : "invites"} at ${admin.email}. Accept them and they'll be in your calendar.`,
   };
 }

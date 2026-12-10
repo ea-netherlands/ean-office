@@ -33,7 +33,6 @@ export type TokenPurpose =
   | "cancel_series"
   | "release" // give up the afternoon of a full-day booking
   | "calendar" // fetch the .ics for a booking or a series
-  | "office_calendar" // an admin's subscription to everything booked into the room (subject: userId)
   | "unrsvp"; // take your own name off an event you signed up for
 
 export function makeToken(

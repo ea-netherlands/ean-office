@@ -2,8 +2,6 @@ import { db, events, eventAttendance, eventGuests, users, bookings } from "@/db"
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { Page, H1, Sub } from "@/components/ui";
 import { EventsClient, EventRow } from "./events-client";
-import { OfficeCalendarCard } from "./office-calendar-card";
-import { officeCalendarUrl } from "@/lib/office-calendar";
 import { todayAms, amsDate } from "@/lib/dates";
 import { isCoworkingDay } from "@/lib/coworking";
 import { requireAdminPage } from "@/lib/auth";
@@ -12,7 +10,7 @@ import { eventsClash, clashLabel } from "@/lib/event-clash";
 export const dynamic = "force-dynamic";
 
 export default async function EventsPage() {
-  const admin = await requireAdminPage();
+  await requireAdminPage();
   const all = await db.select().from(events).orderBy(desc(events.date));
   const attendance =
     all.length > 0
@@ -118,9 +116,6 @@ export default async function EventsPage() {
         (promotion and RSVPs stay on Luma). Check the guessed type, and type a
         headcount after each event. Attendance also comes from the check-in QR.
       </Sub>
-      <div className="mb-4">
-        <OfficeCalendarCard url={officeCalendarUrl(admin.id)} />
-      </div>
       <EventsClient rows={rows} />
     </Page>
   );

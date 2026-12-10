@@ -17,6 +17,7 @@ import {
 } from "./luma-feed";
 import { absorbExistingBookings } from "./coworking-guests";
 import { eventsClash, clashLabel } from "./event-clash";
+import { calendarFieldsChanged, sendOfficeCalendar } from "./office-calendar";
 
 // Sync events from the public Luma calendar ICS feed. Luma stays the events
 // platform (promotion, RSVPs); the app only mirrors title/date/time so
@@ -168,6 +169,11 @@ export async function syncLuma(): Promise<LumaSyncResult> {
           .set({ title: ev.title, date, startsAt, endsAt, url, location: ev.location })
           .where(eq(events.id, existing.id));
         updated++;
+        // Moved or renamed on Luma: admins' calendar entries follow.
+        const now = { ...existing, title: ev.title, date, startsAt, endsAt, url };
+        if (existing.status === "confirmed" && calendarFieldsChanged(existing, now)) {
+          await sendOfficeCalendar(now, "update");
+        }
       }
     } else {
       const type = guessType(ev.title);
@@ -218,6 +224,10 @@ export async function syncLuma(): Promise<LumaSyncResult> {
         })
         .returning();
       if (status === "proposed") queued++;
+      else {
+        created++;
+        await sendOfficeCalendar(inserted, "new");
+      }
       // A held clash is news: the daily sync runs with nobody watching, and
       // a Luma page is already promoting the date. Tell the admins the way a
       // member's proposal does.
@@ -236,7 +246,6 @@ ${formatDayLong(date)}${startsAt ? ` · ${startsAt}${endsAt ? `–${endsAt}` : "
           });
         }
       }
-      else created++;
       // A synced co-working day closes its day to booking the moment it
       // lands, so it owes the same courtesy as one an admin confirms: the
       // people already booked keep their desks and hear about it. A proposed

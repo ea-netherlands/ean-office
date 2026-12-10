@@ -12,6 +12,7 @@ import {
   decideEventAction,
   askEventQuestionAction,
   syncLumaAction,
+  sendMeUpcomingEventsAction,
   AdminActionState,
 } from "@/actions/admin";
 import { CAUSE_AREAS } from "@/lib/profile-options";
@@ -119,6 +120,7 @@ export function EventsClient({ rows }: { rows: EventRow[] }) {
         <button className={btnSecondary} onClick={() => setShowForm((v) => !v)}>
           {showForm ? "Close" : "+ Add event manually"}
         </button>
+        <CalendarCatchUpButton onNotice={setNotice} />
         {notice && <span className="text-sm text-slate-600">{notice}</span>}
       </div>
 
@@ -841,6 +843,29 @@ function PrivacyToggle({
       }
     >
       {e.isPrivate ? "Make it public" : "Make it private"}
+    </button>
+  );
+}
+
+/**
+ * New events reach every admin's calendar by email as they're confirmed.
+ * This sends the ones already booked, to whoever presses it.
+ */
+function CalendarCatchUpButton({ onNotice }: { onNotice: (note: string | null) => void }) {
+  const [pending, startTransition] = useTransition();
+  return (
+    <button
+      className={btnSecondary}
+      disabled={pending}
+      onClick={() =>
+        startTransition(async () => {
+          const res = await sendMeUpcomingEventsAction();
+          onNotice(res.note ?? res.error ?? null);
+        })
+      }
+    >
+      <Icon name="calendar-plus" />
+      {pending ? "Sending\u2026" : "Email me invites for what's booked"}
     </button>
   );
 }
