@@ -63,6 +63,17 @@ export type DayInfo = {
     spotsLeft: number;
     spotsTotal: number;
   } | null;
+  /**
+   * Other events booked into the room that day (evening events, mostly).
+   * A private one arrives titled "Private event" — members learn the room
+   * is taken, not what for.
+   */
+  evenings: {
+    id: string;
+    title: string;
+    startsAt: string | null;
+    endsAt: string | null;
+  }[];
 };
 
 const SLOT_ORDER: Slot[] = ["day", "am", "pm"];
@@ -497,6 +508,9 @@ function DayCell({
           {d.themedEvent && !d.themedEvent.isPrivate && (
             <Icon name="target-arrow" className="text-[10px] text-teal-700" />
           )}
+          {!closedForEvent && d.evenings.length > 0 && (
+            <Icon name="calendar-event" className="text-[10px] text-teal-700" />
+          )}
           {/* Two initials, not three: five columns on a 375px screen leaves
               ~51px inside a cell, and three avatars plus the counter needed
               65 — the overflow clipped the "+7" that says how many are
@@ -818,9 +832,24 @@ function DayPanel({
       )}
 
       {/* People pick dates here, so this is where they need to learn the
-          office can be booked for more than a desk. */}
+          office can be booked for more than a desk — and, when it already is
+          that evening, that it's taken. */}
       <div className="rule-dashed-y mt-4" />
       <div className="mt-3">
+        {day.evenings.length > 0 && (
+          <div className="mb-3">
+            <p className="text-sm text-slate-600">Events at the office that day:</p>
+            <ul className="mt-1 space-y-0.5">
+              {day.evenings.map((e) => (
+                <li key={e.id} className="text-sm text-teal-700">
+                  <Icon name="calendar-event" className="mr-1" />
+                  {e.title}
+                  {e.startsAt ? ` · ${e.startsAt}${e.endsAt ? `–${e.endsAt}` : ""}` : ""}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         <p className="text-sm text-slate-600">
           Need the whole office this day?
         </p>

@@ -74,6 +74,9 @@ export type IcsEvent = {
   sequence?: number;
   /** Marks the event STATUS:CANCELLED, for a METHOD:CANCEL file. */
   cancelled?: boolean;
+  /** A timed entry that shouldn't make the reader look busy — for things
+   *  happening at the office that they aren't necessarily going to. */
+  transparent?: boolean;
 };
 
 /** Back-compat alias — this used to be the only shape here. */
@@ -120,7 +123,7 @@ function vevent(e: IcsEvent, now: Date): string[] {
     lines.push(
       `DTSTART;TZID=Europe/Amsterdam:${compact(e.date)}T${e.startTime!.replace(":", "")}00`,
       `DURATION:PT${e.durationMinutes ?? 60}M`,
-      "TRANSP:OPAQUE"
+      e.transparent ? "TRANSP:TRANSPARENT" : "TRANSP:OPAQUE"
     );
   }
   lines.push(
